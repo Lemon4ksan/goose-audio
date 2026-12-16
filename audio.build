@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Lemon4ksan
+
+// goose-audio package build configuration sidecar: compiles only the thin C11
+// OS audio sink and capture shims (`shim/audio_bridge.c`, `shim/capture_bridge.c`);
+// OS audio libraries are loaded dynamically at runtime with zero link-time audio SDK deps.
+c_sources_windows = ["shim/audio_bridge.c", "shim/capture_bridge.c"];
+c_sources_linux = ["shim/audio_bridge.c", "shim/capture_bridge.c"];
+c_sources_macos = ["shim/audio_bridge.c", "shim/capture_bridge.c"];
+c_libs_linux = ["dl", "pthread"];
+c_flags_cc = ["-std=c11", "-Wall", "-Wextra", "-mstackrealign"];
+c_flags_msvc = ["/std:c11"];

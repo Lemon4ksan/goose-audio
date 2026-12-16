@@ -1,0 +1,13 @@
+# goose-lit configuration for goose-smtc
+ceiling = 25.0
+bce = true
+include_tests = false
+format = table
+prefix = CHECK
+src_dir = .
+tests_dir = tests
+jobs = auto
+timeout = 300
+exclude = vendor/, tools/, scratch/, examples/, .gemini/, shim/
+cc = gcc
+cc_windows = tools/gcc_noavx.cmd

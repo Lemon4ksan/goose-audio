@@ -1,0 +1,96 @@
+name: Setup Goose compiler (v2026.5)
+description: Downloads, SHA256-verifies, and caches official aardappel/goose v2026.5 with stdlib and tcclib.
+
+runs:
+  using: composite
+  steps:
+    - name: Cache Goose v2026.5 binary
+      id: goose_cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/goose-bin
+        key: goose-v2026.5-release-v1-${{ runner.os }}-${{ runner.arch }}
+
+    - name: Install build tools (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        if ! command -v gcc >/dev/null 2>&1 || ! command -v clang >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential gcc clang curl ca-certificates
+        fi
+
+    - name: Configure MSYS2 GCC on PATH (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        if (Test-Path "C:\msys64\ucrt64\bin\gcc.exe") {
+          Add-Content -Path $env:GITHUB_PATH -Value "C:\msys64\ucrt64\bin"
+        } elseif (Test-Path "C:\msys64\mingw64\bin\gcc.exe") {
+          Add-Content -Path $env:GITHUB_PATH -Value "C:\msys64\mingw64\bin"
+        }
+        Add-Content -Path $env:GITHUB_ENV -Value "GOOSE_CC=gcc"
+
+    - name: Download and verify Goose v2026.5 (Unix)
+      if: steps.goose_cache.outputs.cache-hit != 'true' && runner.os != 'Windows'
+      shell: bash
+      run: |
+        set -euo pipefail
+        VERSION="v2026.5"
+        if [ "${{ runner.os }}" = "Linux" ]; then
+          ASSET="goose-${VERSION}-linux-x64.tar.gz"
+          EXPECTED_SHA="2a35f7bc94b9c1d43c3afd1c411b72dfa40449a9ae5e1d24d9c89eb21a99f9f6"
+        elif [ "${{ runner.os }}" = "macOS" ] && [ "${{ runner.arch }}" = "ARM64" ]; then
+          ASSET="goose-${VERSION}-macos-arm64.tar.gz"
+          EXPECTED_SHA="8da035c6608bec090429b20361308350aa1ca6bb1784928a0c426d78d1e3b3b9"
+        else
+          ASSET="goose-${VERSION}-macos-x64.tar.gz"
+          EXPECTED_SHA="ce5710dd07c8d5a707cdf5ebdfee14d72b36242908d173d7a20366ace49f2547"
+        fi
+        rm -rf "${RUNNER_TEMP}/goose-bin"
+        mkdir -p "${RUNNER_TEMP}/goose-bin"
+        curl -fsSL --retry 5 --retry-delay 2 --retry-connrefused \
+          -o "${RUNNER_TEMP}/${ASSET}" \
+          "https://github.com/aardappel/goose/releases/download/${VERSION}/${ASSET}"
+        if command -v sha256sum >/dev/null 2>&1; then
+          echo "${EXPECTED_SHA}  ${RUNNER_TEMP}/${ASSET}" | sha256sum -c -
+        else
+          echo "${EXPECTED_SHA}  ${RUNNER_TEMP}/${ASSET}" | shasum -a 256 -c -
+        fi
+        tar -xzf "${RUNNER_TEMP}/${ASSET}" --strip-components=1 -C "${RUNNER_TEMP}/goose-bin"
+        rm -f "${RUNNER_TEMP}/${ASSET}"
+
+    - name: Download and verify Goose v2026.5 (Windows)
+      if: steps.goose_cache.outputs.cache-hit != 'true' && runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = "Stop"
+        $version = "v2026.5"
+        $asset = "goose-$version-windows-x64.zip"
+        $expectedSha = "2dbf66970368896cd02c2f04c1cd0a722d4a0bd11cc30b178aff2e825c2842aa"
+        $zipPath = Join-Path $env:RUNNER_TEMP $asset
+        $extractDir = Join-Path $env:RUNNER_TEMP "goose-extract"
+        $binDir = Join-Path $env:RUNNER_TEMP "goose-bin"
+        Remove-Item -Recurse -Force $extractDir, $binDir -ErrorAction SilentlyContinue
+        curl.exe -fsSL --retry 5 --retry-delay 2 --retry-connrefused `
+          -o $zipPath `
+          "https://github.com/aardappel/goose/releases/download/$version/$asset"
+        $actualSha = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLower()
+        if ($actualSha -ne $expectedSha) {
+          throw "SHA256 mismatch for ${asset}: expected $expectedSha, got $actualSha"
+        }
+        Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
+        $inner = Join-Path $extractDir "goose-$version-windows-x64"
+        if (Test-Path (Join-Path $inner "goose.exe")) {
+          Move-Item -Path $inner -Destination $binDir
+        } else {
+          Move-Item -Path $extractDir -Destination $binDir
+        }
+        Remove-Item -Recurse -Force $zipPath, $extractDir -ErrorAction SilentlyContinue
+
+    - name: Add Goose binary to PATH
+      shell: bash
+      run: |
+        echo "${RUNNER_TEMP}/goose-bin" >> "$GITHUB_PATH"
+        chmod +x "${RUNNER_TEMP}/goose-bin/goose" 2>/dev/null || true
+        "${RUNNER_TEMP}/goose-bin/goose" --version

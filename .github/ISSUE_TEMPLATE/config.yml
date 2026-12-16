@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question / Discussion
+    url: https://github.com/Lemon4ksan/goose-smtc/discussions
+    about: Ask questions and discuss OS media session bridges or API designs in GitHub Discussions instead of opening an issue.

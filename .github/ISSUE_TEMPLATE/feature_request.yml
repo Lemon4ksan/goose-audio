@@ -1,0 +1,31 @@
+name: "Feature Request"
+description: "Suggest an OS media session capability or API improvement for goose-smtc"
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for suggesting an improvement for goose-smtc.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Motivation
+      description: Describe the motivation, target OS API (WinRT SMTC, MPRIS2, MediaPlayer), or use case.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the proposed Goose API and C11 bridge design without link-time OS SDK dependencies.
+      render: goose
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Describe any alternative designs or workarounds considered.
+    validations:
+      required: false

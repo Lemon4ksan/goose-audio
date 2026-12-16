@@ -1,0 +1,47 @@
+name: "Bug Report"
+description: "File a bug report or OS media bridge issue in goose-smtc"
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue in goose-smtc.
+        Please include your host OS and Goose/C compiler details.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: A concise description of what the bug is.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Minimal Goose snippet or media control sequence that reproduces the issue.
+      render: goose
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect the OS overlay or event ring to do?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior / Logs
+      description: Paste compiler errors, D-Bus/WinRT/MediaPlayer behavior, or test output here.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: "OS (Windows/Linux/macOS + desktop/player), Goose compiler version (`goose version`)."
+    validations:
+      required: true

@@ -1,0 +1,25 @@
+# Binaries and build outputs
+bin/
+build/
+*.tmp
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.o
+*.wasm
+
+# Byte-compiled Python
+__pycache__/
+*.py[codz]
+*$py.class
+.ruff_cache/
+
+# Agentic and local tooling
+vendor/*
+.worktrees/
+reports/
+.lit/cache/
+.clutch-last-build.json
+.agents/scratch/

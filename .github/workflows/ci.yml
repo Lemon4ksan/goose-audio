@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lemon4ksan
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint-format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-goose
+      - name: Install goose-lit v0.1.0
+        shell: bash
+        run: |
+          LIT_DIR="${RUNNER_TEMP:-/tmp}/goose-lit-bin"
+          rm -rf "$LIT_DIR"
+          mkdir -p "$LIT_DIR"
+          curl -sSL --retry 5 --retry-delay 2 --retry-connrefused \
+            https://github.com/Lemon4ksan/goose-lit/releases/download/v0.1.0/goose-lit-v0.1.0-linux-x64.tar.gz | tar -xz -C "$LIT_DIR"
+          chmod +x "$LIT_DIR/goose-lit"
+          echo "$LIT_DIR" >> "$GITHUB_PATH"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install ruff
+        run: python -m pip install --upgrade ruff
+      - name: Check Goose formatting
+        run: goose format --check .
+      - name: Check SPDX license headers
+        run: python tools/licensing.py --check
+      - name: Check Python lint
+        run: ruff check tools/
+      - name: Check Goose diagnostics
+        run: goose-lit check .
+      - name: Check Goose SLOC & smells
+        run: goose-lit sloc . --smells --bce --check-smells
+
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure MSYS2 GCC on PATH (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (Test-Path "C:\msys64\ucrt64\bin\gcc.exe") {
+            Add-Content -Path $env:GITHUB_PATH -Value "C:\msys64\ucrt64\bin"
+          } elseif (Test-Path "C:\msys64\mingw64\bin\gcc.exe") {
+            Add-Content -Path $env:GITHUB_PATH -Value "C:\msys64\mingw64\bin"
+          }
+      - name: Compile C11 shims (-Wall -Wextra -Werror)
+        shell: bash
+        run: |
+          mkdir -p build/c_shims
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            CC="gcc"
+            EXTRA_FLAGS="-mstackrealign"
+          else
+            CC="${CC:-cc}"
+            EXTRA_FLAGS="-D_POSIX_C_SOURCE=200809L"
+          fi
+          for src in shim/audio_bridge.c shim/capture_bridge.c; do
+            obj="build/c_shims/$(basename "${src%.c}").o"
+            echo "Compiling $src"
+            "$CC" -std=c11 -Wall -Wextra -Werror $EXTRA_FLAGS -c "$src" -o "$obj"
+          done
+      - uses: ./.github/actions/setup-goose
+      - name: Install goose-lit v0.1.0
+        shell: bash
+        run: |
+          LIT_DIR="${RUNNER_TEMP:-/tmp}/goose-lit-bin"
+          rm -rf "$LIT_DIR"
+          mkdir -p "$LIT_DIR"
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            curl -sSL --retry 5 --retry-delay 2 --retry-connrefused \
+              https://github.com/Lemon4ksan/goose-lit/releases/download/v0.1.0/goose-lit-v0.1.0-linux-x64.tar.gz | tar -xz -C "$LIT_DIR"
+            chmod +x "$LIT_DIR/goose-lit"
+          elif [ "${{ runner.os }}" = "macOS" ]; then
+            curl -sSL --retry 5 --retry-delay 2 --retry-connrefused \
+              https://github.com/Lemon4ksan/goose-lit/releases/download/v0.1.0/goose-lit-v0.1.0-macos-arm64.tar.gz | tar -xz -C "$LIT_DIR"
+            chmod +x "$LIT_DIR/goose-lit"
+          else
+            curl -sSL --retry 5 --retry-delay 2 --retry-connrefused \
+              -o "$LIT_DIR/lit.zip" https://github.com/Lemon4ksan/goose-lit/releases/download/v0.1.0/goose-lit-v0.1.0-windows-x64.zip
+            python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$LIT_DIR/lit.zip" "$LIT_DIR"
+            rm -f "$LIT_DIR/lit.zip"
+          fi
+          echo "$LIT_DIR" >> "$GITHUB_PATH"
+      - name: Run goose-lit test suite
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            export GOOSE_CC="$(cygpath -w "$(pwd)/tools/gcc_noavx.cmd")"
+          fi
+          goose-lit tests
