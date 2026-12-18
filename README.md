@@ -2,11 +2,14 @@
 
 [![Goose Language](https://img.shields.io/badge/lang-goose-blue.svg?style=flat-square)](https://github.com/aardappel/goose)
 [![License](https://img.shields.io/badge/license-Apache%202.0-lightgrey.svg?style=flat-square)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/Lemon4ksan/goose-audio/ci.yml?branch=main&style=flat-square)](https://github.com/Lemon4ksan/goose-audio/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Lemon4ksan/goose-audio?style=flat-square)](https://github.com/Lemon4ksan/goose-audio/releases)
 
 Zero-allocation OS audio output, endpoint/process capture, lock-free SPSC ring
 buffers, and multi-source software mixer bus (`namespace audio;`) for the
-[Goose programming language](https://github.com/aardappel/goose), backed by thin
-C11 dynamic OS bridges with zero link-time audio SDK dependencies.
+[Goose programming language](https://github.com/aardappel/goose) (`v2026.5+`;
+Linux x64, macOS arm64, Windows x64), backed by thin C11 dynamic OS bridges
+with zero link-time audio SDK dependencies.
 
 ## Features
 
