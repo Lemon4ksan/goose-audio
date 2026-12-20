@@ -44,6 +44,8 @@ jobs:
         run: python tools/licensing.py --check
       - name: Check Python lint
         run: ruff check tools/
+      - name: Check logbook documentation
+        run: python tools/logbook.py --check
       - name: Check Goose diagnostics
         run: goose-lit check .
       - name: Check Goose SLOC & smells

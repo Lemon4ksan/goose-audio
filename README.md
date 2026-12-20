@@ -50,6 +50,11 @@ fn main() {
 }
 ```
 
+## Architecture
+
+See [`docs/architecture.md`](docs/architecture.md) for the additive
+`audio_engine` vertical slice (`engine/`), internal glossary, and invariants.
+
 ## Verification
 
 ```bash

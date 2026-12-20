@@ -76,6 +76,7 @@ typedef struct {
     int64_t  len;
 } KometaAudioU8Mut;
 
+// Invariant(audio.goose:140): slice structs must stay 16 bytes {data, len} to match Goose FFI slice ABI. Cost: pointer/length skew crashes or leaks memory on every native PCM write and device-id read.
 _Static_assert(sizeof(KometaAudioF32Ro) == 16, "KometaAudioF32Ro must match Goose slice ABI");
 _Static_assert(sizeof(KometaAudioU8Ro) == 16, "KometaAudioU8Ro must match Goose slice ABI");
 _Static_assert(sizeof(KometaAudioU8Mut) == 16, "KometaAudioU8Mut must match Goose slice ABI");
@@ -117,6 +118,7 @@ static inline void k_store_u32_rel(volatile uint32_t *p, uint32_t v) {
 #endif
 }
 
+// Quirk(atomics): suffix `_rel` performs a relaxed load (ReadNoFence64 on MSVC x64/ARM64, __ATOMIC_RELAXED on GCC/Clang), not a release load. Used at lines 725 and 2665 for the caller's own cursor; peer cursor reads use k_load_u64_acq. Cost: assuming acquire or release semantics from the `_rel` name risks cursor reordering if called on a peer-owned cursor.
 static inline uint64_t k_load_u64_rel(const volatile uint64_t *p) {
 #if defined(_MSC_VER) && !defined(__clang__)
 #if defined(_M_X64) || defined(_M_ARM64)
@@ -172,6 +174,7 @@ static inline void k_add_u64_rel(volatile uint64_t *p, uint64_t delta) {
 // Sample sanitization and power-of-two helpers
 // ============================================================================
 
+// Defense(ieee754): replace NaN and +/-Inf with 0.0 and clamp finite values into [-1.0, 1.0] before output conversion. Cost: non-finite samples produce undefined integer conversions in k_f32_to_i16 or clip audio drivers.
 static inline float k_sanitize_f32(float x) {
     uint32_t bits = 0;
     memcpy(&bits, &x, sizeof(bits));
@@ -646,6 +649,7 @@ typedef struct {
 #endif
 } KometaAudioSlot;
 
+// Defense(lifetime): pair slot index with a non-zero generation counter inside g_slots under g_table_mu so closed handles fail lookup after slot reuse. Cost: stale Goose handles operate on a newly opened stream and corrupt audio state.
 static KometaAudioSlot g_slots[KOMETA_AUDIO_MAX_SLOTS];
 static uint32_t        g_slot_gen[KOMETA_AUDIO_MAX_SLOTS];
 
@@ -1288,6 +1292,7 @@ static DWORD WINAPI k_wasapi_feed_thread(LPVOID param) {
         uint32_t padding = 0u;
         hr = client->lpVtbl->GetCurrentPadding(client, &padding);
         if (hr < 0) {
+            // Quirk(WASAPI): GetCurrentPadding and GetBuffer return 0x88890004 (AUDCLNT_E_DEVICE_INVALIDATED) after unplug or default-endpoint change; latch device_lost and zero-fill partial pops instead of spinning on dead COM calls. Cost: unplugged devices stall the render thread or replay stale tail samples in a loop.
             if ((uint32_t)hr == KOMETA_WASAPI_E_DEVICE_INVALIDATED) {
                 device_lost = 1;
             }

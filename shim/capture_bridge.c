@@ -88,6 +88,7 @@ typedef struct {
 
 _Static_assert(sizeof(KometaCapF32Mut) == 16, "KometaCapF32Mut must match Goose slice ABI");
 _Static_assert(sizeof(KometaCapU8Ro) == 16, "KometaCapU8Ro must match Goose slice ABI");
+// Invariant(audio.goose:34): KometaAudioDeviceEntry must remain 260 bytes with matching field offsets for AudioDeviceEntry. Cost: Goose reads misaligned device names, flow flags, or out-of-bounds strings across FFI.
 _Static_assert(sizeof(KometaAudioDeviceEntry) == 260, "KometaAudioDeviceEntry must match Goose AudioDeviceEntry");
 _Static_assert(offsetof(KometaAudioDeviceEntry, id) == 0, "KometaAudioDeviceEntry.id offset mismatch");
 _Static_assert(offsetof(KometaAudioDeviceEntry, id_len) == 128, "KometaAudioDeviceEntry.id_len offset mismatch");
@@ -124,6 +125,7 @@ static inline void k_cap_store_u32_rel(volatile uint32_t *p, uint32_t v) {
 #endif
 }
 
+// Quirk(atomics): suffix `_rel` performs a relaxed load (ReadNoFence64 on MSVC x64/ARM64, __ATOMIC_RELAXED on GCC/Clang), not a release load. Used at lines 344, 382, and 2102 for the caller's own cursor; cross-thread visibility depends on pairing with k_cap_load_u64_acq and k_cap_store_u64_rel. Cost: callers expecting acquire or release ordering from the `_rel` name can introduce data races on ARM64 or reordered cursor reads.
 static inline uint64_t k_cap_load_u64_rel(const volatile uint64_t *p) {
 #if defined(_MSC_VER) && !defined(__clang__)
 #if defined(_M_X64) || defined(_M_ARM64)
@@ -225,6 +227,7 @@ typedef struct {
     char     device_id[KOMETA_CAP_DEVICE_ID_CAP + 1u];
     uint8_t  device_id_len;
 
+    // Defense(abi): isolate write_cursor and read_cursor on separate 128-byte aligned regions to avoid false sharing between capture producer and reader threads. Cost: cache-line ping-pong degrades real-time capture latency and increases underrun risk.
     KOMETA_CAP_ALIGN_CACHE volatile uint64_t write_cursor;
     uint8_t pad_w[KOMETA_CAP_CACHE_LINE - sizeof(uint64_t)];
 
@@ -241,6 +244,7 @@ typedef struct {
     HMODULE           ole32_lib;
     HMODULE           mmdevapi_lib;
     HMODULE           avrt_lib;
+    // Defense(lifetime): resolve COM entry points dynamically via function pointers stored per slot so zero link-time Windows SDK imports are required. Cost: missing DLLs or pre-20348 Windows builds fail to load the binary at process startup.
     HRESULT (WINAPI *CoInitializeEx)(void *pvReserved, DWORD dwCoInit);
     void    (WINAPI *CoUninitialize)(void);
     HRESULT (WINAPI *CoCreateInstance)(
@@ -285,6 +289,7 @@ static KometaCaptureSlot g_cap_slots[KOMETA_CAP_MAX_SLOTS];
 static uint32_t          g_cap_gen[KOMETA_CAP_MAX_SLOTS];
 
 #ifdef _WIN32
+// Defense(concurrency): initialize g_cap_table_mu lazily via InitOnceExecuteOnce on Windows and serialize slot lookup/open/close with g_cap_table_mu across threads. Cost: concurrent open and close calls corrupt g_cap_slots or reuse active capture handles prematurely.
 static INIT_ONCE        g_cap_mu_once = INIT_ONCE_STATIC_INIT;
 static CRITICAL_SECTION g_cap_table_mu;
 
@@ -1996,6 +2001,7 @@ uint64_t goose_audio_capture_open(
     if (mode == KOMETA_CAP_MODE_ENDPOINT) {
         memcpy(dev_cstr, device_id.data, (size_t)device_id.len);
         dev_cstr[device_id.len] = '\0';
+        // Defense(feedback): reject Endpoint capture when device_id matches an active render device before allocating a slot or ring buffer. Cost: capturing an active render endpoint feeds output back into input and causes runaway clipping.
         if (goose_audio_is_active_render_device(dev_cstr)) {
             *status_ptr = KOMETA_CAP_STATUS_FEEDBACK_BLOCKED;
             return 0u;

@@ -1,4 +1,4 @@
-# goose-lit configuration for goose-smtc
+# goose-lit configuration for goose-audio
 ceiling = 25.0
 bce = true
 include_tests = false
