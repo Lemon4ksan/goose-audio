@@ -82,8 +82,8 @@ Compile checks and test runs:
   and asserts `// CHECK: process_loopback=` so headless CI stays green without
   silently hiding unavailable loopback.
 - CI toolchain pin drift: `.github/actions/setup-goose` pins `v2026.5`;
-  local/laptop may run newer `v2026.6` builds. `goose-lit sloc` reports 2
-  `u64_loop` smells in `engine/sim.goose` (SplitMix64/FNV-1a loops; exit 0).
+  local/laptop may run newer `v2026.6` builds. `goose-lit sloc` reports 0
+  smells across `engine/` and existing `.goose` files.
 - `tools/gcc_noavx.cmd`: uses `enabledelayedexpansion` over `%*` and omits
   `-mno-avx` on the `clutch.exe` / `clang.exe` branches.
 

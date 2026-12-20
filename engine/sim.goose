@@ -31,9 +31,14 @@ inline fn rng_range(rng: SimRng&, bound: u64) -> u64 {
     return rng_next(rng) % bound;
 }
 
-inline fn hash_u64(h: u64&, v: u64) {
-    h ^= v;
-    h *= 0x100000001B3;
+// FNV-1a 64-bit trace hash accumulator.
+struct TraceHash {
+    val: u64 = 0xCBF29CE484222325,
+}
+
+inline fn hash_u64(h: TraceHash&, v: u64) {
+    h.val ^= v;
+    h.val *= 0x100000001B3;
 }
 
 // Configuration for a deterministic simulation run.
@@ -83,7 +88,7 @@ fn sim_check_step_invariants(
     prev_fb:     bool,
     fx:          const AudioEffect[:],
     summary:     SimSummary&,
-    hash:        u64&,
+    hash:        TraceHash&,
 ) -> bool {
     guard st.ring.read_cursor <= st.ring.write_cursor else { return false; }
     let queued = st.ring.write_cursor - st.ring.read_cursor;
@@ -94,29 +99,37 @@ fn sim_check_step_invariants(
     guard st.loss_epoch >= prev_epoch else { return false; }
 
     var saw_fb_effect = false;
+    var fb_add:   i64 = 0;
+    var rs_add:   i64 = 0;
+    var fblk_add: i64 = 0;
+    var inv_add:  i64 = 0;
     for item in fx {
         hash_u64(hash, effect_tag(item));
         match item {
             FallbackSelected => {
                 saw_fb_effect = true;
-                summary.fallbacks += 1;
+                fb_add += 1;
             },
             ReconfigureRate => {
-                summary.rate_switches += 1;
+                rs_add += 1;
             },
             CaptureRejected r => {
                 if r.status == EngineStatus.FeedbackBlocked {
-                    summary.feedback_blocks += 1;
+                    fblk_add += 1;
                 }
             },
             Fault f => {
                 if f.status == EngineStatus.InvalidRate {
-                    summary.invalid_rates += 1;
+                    inv_add += 1;
                 }
             },
             _ => {},
         }
     }
+    summary.fallbacks += fb_add as! u32;
+    summary.rate_switches += rs_add as! u32;
+    summary.feedback_blocks += fblk_add as! u32;
+    summary.invalid_rates += inv_add as! u32;
     if !prev_fb && st.fallback_used {
         guard saw_fb_effect else { return false; }
     }
@@ -150,7 +163,7 @@ fn run_sim(cfg: SimConfig) -> SimSummary {
     var pcm_out: f32[1024]       = [0.0; 1024];
     var fx:      AudioEffect[16] = [AudioEffect.CloseNative; 16];
     var summary = SimSummary { .. };
-    var hash: u64 = 0xCBF29CE484222325;
+    var hash = TraceHash { .. };
 
     let cap_frames = min(cfg.cap_frames, 1024);
     let ch: u8 = if cfg.channels == 1 { 1 } else { 2 };
@@ -160,7 +173,8 @@ fn run_sim(cfg: SimConfig) -> SimSummary {
     let dev, dev_ok = device_key_from_slice("sim-render-0", DeviceFlow.Render, 1);
     guard dev_ok else { return summary; }
 
-    var now_ns: u64 = 1_000_000;
+    var now_ns:     i64 = 1_000_000;
+    var dev_losses: i64 = 0;
     let open_n, open_st = step(
         st,
         AudioInput.OpenSink {
@@ -210,7 +224,7 @@ fn run_sim(cfg: SimConfig) -> SimSummary {
                 now_ns -= 500_000;
             }
         } else {
-            let delta: u64 = 980_000 + rng_range(rng, 40_000);
+            let delta = 980_000 + (rng_range(rng, 40_000) as! i64);
             now_ns += delta;
         }
 
@@ -277,7 +291,7 @@ fn run_sim(cfg: SimConfig) -> SimSummary {
             let pull_frames = rng_range(rng, 4097) as! u32;
             fx_n, status = step(
                 st,
-                AudioInput.PullRender { frames: pull_frames, now_ns: now_ns },
+                AudioInput.PullRender { frames: pull_frames, now_ns: now_ns as! u64 },
                 pcm_in[0..0],
                 fx[..],
             );
@@ -305,7 +319,7 @@ fn run_sim(cfg: SimConfig) -> SimSummary {
                 fx[..],
             );
             if st.loss_epoch > prev_epoch {
-                summary.device_losses += 1;
+                dev_losses += 1;
             }
         } else if op < 90 {
             fx_n, status = step(
@@ -325,7 +339,7 @@ fn run_sim(cfg: SimConfig) -> SimSummary {
         } else if op < 97 {
             fx_n, status = step(st, AudioInput.Resume, pcm_in[0..0], fx[..]);
         } else {
-            fx_n, status = step(st, AudioInput.Tick { now_ns: now_ns }, pcm_in[0..0], fx[..]);
+            fx_n, status = step(st, AudioInput.Tick { now_ns: now_ns as! u64 }, pcm_in[0..0], fx[..]);
         }
 
         hash_u64(hash, status_tag(status));
@@ -335,7 +349,8 @@ fn run_sim(cfg: SimConfig) -> SimSummary {
         summary.total_steps = i + 1;
     }
 
-    summary.trace_hash = hash;
+    summary.device_losses = dev_losses as! u32;
+    summary.trace_hash = hash.val;
     summary.played_frames = st.played_frames;
     summary.overflow_frames = st.overflow_frames;
     summary.underrun_frames = st.underrun_frames;
