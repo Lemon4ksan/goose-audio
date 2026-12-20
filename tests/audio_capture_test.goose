@@ -3,6 +3,7 @@
 
 // RUN: goose build -O2 -o %t.exe %s
 // RUN: %t.exe
+// CHECK: process_loopback=
 // CHECK: audio capture tests ok
 import std;
 import audio from "..";
@@ -250,9 +251,11 @@ fn test_capture_validation_feedback_guard_and_loopback() {
         assert(cap.is_open && cap.capacity_frames == 1024);
         cap.close();
         assert(!cap.is_open);
+        print("process_loopback=exercised\n");
     } else {
         assert(!cap.is_open);
         assert(cap.is_unsupported() || cap.status == audio::CaptureStatus.InitFailed);
+        print("process_loopback=unavailable status=", cap.status, "\n");
     }
 
     var cap2, cap2_ok = audio::audio_capture_open(audio::AudioCaptureConfig {

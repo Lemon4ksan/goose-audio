@@ -25,7 +25,7 @@ enum BusClipMode {
     SoftTanh,
 }
 
-// Configuration for `MixerBus.init` and `mixer_bus_open`.
+// Configuration for `MixerBus.init`.
 struct MixerBusConfig {
     sample_rate:         u32         = AUDIO_DEFAULT_SAMPLE_RATE,
     max_slots:           u32         = MIXER_BUS_DEFAULT_SLOTS,
