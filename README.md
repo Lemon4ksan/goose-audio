@@ -12,6 +12,7 @@ Zero-allocation OS audio output, endpoint/process capture, lock-free SPSC ring b
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/pipeline-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/pipeline-light.svg">
     <img alt="goose-audio signal pipeline" src=".github/assets/pipeline-light.svg" width="720">
   </picture>
 </p>
@@ -60,4 +61,6 @@ See [`docs/architecture.md`](docs/architecture.md).
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE). Copyright (c) 2026 Lemon4ksan (Komolov Arsenii).
+Apache License 2.0. See [LICENSE](LICENSE).
+
+Copyright (c) 2026 Lemon4ksan (Komolov Arsenii).
