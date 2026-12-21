@@ -10,11 +10,8 @@
 Zero-allocation OS audio output, endpoint/process capture, lock-free SPSC ring buffers, and multi-source software mixer bus (`namespace audio;`) for [Goose](https://github.com/aardappel/goose), with zero link-time audio SDK dependencies.
 
 <p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/pipeline-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/pipeline-light.svg">
-    <img alt="goose-audio signal pipeline" src=".github/assets/pipeline-light.svg" width="720">
-  </picture>
+  <img src=".github/assets/pipeline-dark.svg#gh-dark-mode-only" alt="goose-audio signal pipeline" width="720">
+  <img src=".github/assets/pipeline-light.svg#gh-light-mode-only" alt="goose-audio signal pipeline" width="720">
 </p>
 
 ## Quick start
